@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แผนที่ขอเสา ลุมพินี</title>
+<meta name="claude:search" content="Interactive Pokémon GO nomination map for a neighbourhood: S2 level 14 and level 17 cells drawn over a street map, existing PokéStops and gyms as dots, and numbered suggested places to nominate. Tap a place to zoom to it, open it in Google Maps and mark it as submitted, accepted or rejected. Wayfarer planner, S2 cell planner, gym planner.">
+<meta name="theme-color" content="#1a8cff">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f8ff,#0c1724);--card:light-dark(#fff,#142334);--ink:light-dark(#10204a,#e8f0ff);--mut:light-dark(#5a6a8f,#9fb2cc);--line:light-dark(#dbe5f3,#24384f);
+ --sky:#1a8cff;--a:#ff6b4a;--b:#7c5cff;--c:#13a89a;--gym:#e53935;--stop:#1e88ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Kanit,'Noto Sans Thai',sans-serif;overflow-x:clip}
+header{background:linear-gradient(160deg,#1565ff,#1aa3ff 60%,#20c9c2);color:#fff;padding:14px max(16px,4vw) 16px;display:flex;align-items:center;gap:14px}
+header img{width:52px;height:52px;border-radius:50%;border:3px solid #fff;flex:none}
+h1{font-size:clamp(24px,4.6vw,36px);line-height:1.05;margin:0;font-weight:700}
+header p{margin:2px 0 0;font-size:14px;opacity:.92}
+main{max-width:1240px;margin:0 auto;padding:14px max(16px,3vw) 32px;display:grid;gap:14px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#mapwrap{position:relative;border-radius:18px;overflow:hidden;border:4px solid var(--card);box-shadow:0 8px 22px #0a24502a;height:min(72vh,720px)}
+@media(max-width:860px){#mapwrap{height:62vh}}
+#map{height:100%;background:#e9e5dc;font-family:inherit}
+.tools{position:absolute;z-index:500;top:10px;right:10px;left:60px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:none}
+.tools button{pointer-events:auto}
+.tools button{font:500 14px Kanit,sans-serif;min-height:40px;padding:0 12px;border-radius:999px;border:0;background:#fffffff0;color:#10204a;box-shadow:0 2px 8px #0003;cursor:pointer}
+.tools button[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+aside{display:grid;gap:14px;align-content:start}
+section{background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:0 4px 14px #0a245014}
+h2{font-size:19px;margin:0 0 8px;font-weight:700}
+.cell{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.cell:first-of-type{border-top:0}
+.cell b{font-weight:700}.cell small{color:var(--mut);font-size:14px}
+.cell .num{font-size:22px;font-weight:700;text-align:right;line-height:1}
+.bar{grid-column:1/-1;height:10px;border-radius:9px;background:var(--line);overflow:hidden;position:relative}
+.bar i{display:block;height:100%;border-radius:9px}
+.bar s{position:absolute;top:0;bottom:0;width:2px;background:var(--card)}
+.grp{font-weight:700;font-size:15px;margin:10px 0 2px}
+.c{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.dot{width:32px;height:32px;border-radius:50%;color:#fff;font-weight:700;display:grid;place-items:center;border:0;cursor:pointer;font:700 16px Kanit,sans-serif}
+.c .t{cursor:pointer}.c .t small{display:block;color:var(--mut);font-size:13.5px;line-height:1.35}
+select{font:16px Kanit,sans-serif;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 6px}
+select.sent{border-color:var(--sky)}select.ok{border-color:var(--c);color:var(--c)}select.no{border-color:var(--gym);color:var(--gym)}
+.legend{display:grid;gap:4px;font-size:15px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.sw{width:20px;height:14px;border-radius:3px;display:inline-block;flex:none}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
+.pin{width:30px!important;height:30px!important;margin:-15px 0 0 -15px!important;border-radius:50%;color:#fff;font:700 16px/26px Kanit,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 2px 6px #0007}
+.lbl{background:none;border:0}
+.lbl div{transform:translate(-50%,-50%);display:inline-block;white-space:nowrap;color:#fff;font:700 14px/1.2 Kanit,sans-serif;padding:3px 10px;border-radius:999px;box-shadow:0 2px 6px #0005;text-align:center}
+.leaflet-popup-content{font:15px/1.45 Kanit,sans-serif;margin:10px 14px}
+.leaflet-popup-content a{font-weight:700}
+#load{position:absolute;inset:0;display:grid;place-items:center;z-index:600;background:#e9e5dcd0;color:#10204a;font-weight:500}
+footer{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw) 24px;font-size:13.5px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+ <img src="icon-192.png" alt="">
+ <div><h1>แผนที่ขอเสา ชุมชนลุมพินี</h1>
+ <p>PoGo Chonburi · จุดที่ช่อง L17 ยังว่าง ขอแล้วช่วยดันยิมเพิ่ม</p></div>
+</header>
+<main>
+ <div id="mapwrap">
+  <div id="map" aria-label="แผนที่"></div>
+  <div class="tools">
+   <button id="tGrid" aria-pressed="true">ตาราง L17</button>
+   <button id="tPts" aria-pressed="true">เสา/ยิมเดิม</button>
+   <button id="tFit">ดูทั้งหมด</button>
+  </div>
+  <div id="load">กำลังโหลดแผนที่…</div>
+ </div>
+ <aside>
+  <section><h2>ช่อง L14 รอบชุมชน</h2><div id="cells"></div>
+   <p class="note">เกณฑ์ยิมต่อช่อง L14: 2 จุด→1 · 6 จุด→2 · 20 จุด→3 (ขีดบนแถบ)</p></section>
+  <section><h2>จุดแนะนำให้ขอ</h2><div id="cands"></div>
+   <p class="note">สถานะเก็บไว้ในเครื่องนี้เท่านั้น</p></section>
+  <section><h2>วิธีอ่านแผนที่</h2>
+   <div class="legend">
+    <span><i class="sw" style="border:3px solid var(--a)"></i>กรอบใหญ่ = ช่อง L14</span>
+    <span><i class="sw" style="border:1px solid #10204a80"></i>ตารางเล็ก = ช่อง L17 (1 เสาต่อช่อง)</span>
+    <span><i class="sw" style="background:#10204a40"></i>ช่อง L17 ที่มีเสาแล้ว</span>
+    <span><i class="sw" style="background:#ffd23fb0;border:2px dashed #b8860b"></i>โซนว่างในชุมชน ลองเดินหาจุด</span>
+    <span><i class="sw" style="background:var(--stop);border-radius:50%;width:14px"></i>เสาเดิม <i class="sw" style="background:var(--gym);border-radius:50%;width:14px;margin-left:10px"></i>ยิมเดิม</span>
+   </div>
+   <p class="note">พิกัดเสาเดิมดึงจาก pogomap คลาดได้ ~10–20 ม. เช็กตาราง L17 หน้างานก่อนกดส่ง</p></section>
+ </aside>
+</main>
+<footer id="foot">แผนที่ฐาน Tiles © Esri · ข้อมูลเสา/ยิมจาก pogomap.info · ไม่เกี่ยวข้องกับ Niantic</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const COL={a:'#ff6b4a',b:'#7c5cff',c:'#13a89a',full:'#8a94a6',ok:'#5a6a8f'};
+const GRP={a:'ⓐ ถนนบ้านสวน',b:'ⓑ ลุมพินีฝั่งตะวันออก',c:'ⓒ ซอย 7'};
+const ST=[['','ยังไม่ขอ'],['sent','ส่งแล้ว'],['ok','ผ่าน ✓'],['no','ไม่ผ่าน']];
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let saved={};try{saved=JSON.parse(localStorage.getItem('lumpini-status-v1')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('lumpini-status-v1',JSON.stringify(saved))}catch(e){}};
+
+fetch('data.json').then(r=>r.json()).then(D=>{
+ const map=L.map('map',{zoomSnap:.25,minZoom:15,maxZoom:19.5,maxBounds:L.latLngBounds(D.bounds).pad(.05),attributionControl:false});
+ L.imageOverlay('basemap.jpg',D.bounds).addTo(map).on('load',()=>document.getElementById('load').remove());
+ const fit=()=>map.fitBounds([[13.3492,100.9832],[13.3622,100.9972]]);fit();
+ const grid=L.layerGroup(D.grid17.map(g=>L.polygon(g.p,{weight:.8,color:'#10204a',opacity:.4,fill:g.o,fillColor:'#10204a',fillOpacity:.2,interactive:false}))).addTo(map);
+ D.zones.forEach(z=>L.polygon(z,{weight:2.5,color:'#b8860b',dashArray:'6 5',fillColor:'#ffd23f',fillOpacity:.5}).bindPopup('<b>โซนว่างในชุมชนลุมพินี</b><br>ถ้ามีสนามเด็กเล่น ศาลา หรือเครื่องออกกำลังกายตรงนี้ ขอได้เลย').addTo(map));
+ const lay14={};
+ D.cells14.forEach(c=>{const strong='abc'.includes(c.k);
+  lay14[c.t]=L.polygon(c.p,{weight:strong?4:2.5,color:COL[c.k],fill:false,dashArray:strong?null:'9 7'}).addTo(map);
+  const ctr=L.polygon(c.p).getBounds().getCenter();
+  L.marker(ctr,{interactive:false,icon:L.divIcon({className:'lbl',iconSize:[0,0],html:`<div style="background:${COL[c.k]}">${c.n}${c.k==='full'?'+':''} จุด${c.note&&strong?'<br><small>'+esc(c.note)+'</small>':''}</div>`})}).addTo(map);});
+ const pts=L.layerGroup(D.pts.map(p=>L.circleMarker([p.la,p.lo],{radius:p.g?8:5.5,color:'#fff',weight:2,fillColor:p.g?'#e53935':'#1e88ff',fillOpacity:1}).bindPopup(`${p.g?'ยิม':'เสา'}: ${esc(p.n)}`))).addTo(map);
+ const mk={};
+ D.cand.forEach(c=>{
+  const gm=`https://www.google.com/maps/search/?api=1&query=${c.la},${c.lo}`;
+  mk[c.no]=L.marker([c.la,c.lo],{icon:L.divIcon({className:'pin',html:String(c.no),iconSize:[30,30]}),zIndexOffset:1000})
+   .bindPopup(`<b>${c.no}. ${esc(c.n)}</b><br>${esc(GRP[c.g])}<br><small>${esc(c.note)}</small><br>L17 ${esc(c.c17)} · ${c.la.toFixed(5)}, ${c.lo.toFixed(5)}<br><a href="${gm}" target="_blank" rel="noopener">เปิดใน Google Maps</a>`).addTo(map);
+  mk[c.no].getElement().style.background=COL[c.g];
+ });
+ const go=no=>{map.flyTo(mk[no].getLatLng(),18.5,{duration:.6});setTimeout(()=>mk[no].openPopup(),650)};
+
+ document.getElementById('cells').innerHTML=D.cells14.filter(c=>c.k!=='ok').map(c=>`<div class="cell" data-t="${c.t}" tabindex="0">
+  <div><b style="color:${COL[c.k]}">${esc(c.lab)}</b><br><small>${esc(c.note||'')} · ยิมตอนนี้ ${c.gyms}</small></div>
+  <div class="num">${c.n}${c.k==='full'?'+':''}<small>/20</small></div>
+  <div class="bar"><i style="width:${Math.min(100,c.n*5)}%;background:${COL[c.k]}"></i><s style="left:10%"></s><s style="left:30%"></s></div></div>`).join('');
+ document.querySelectorAll('.cell').forEach(e=>{const f=()=>map.flyToBounds(lay14[e.dataset.t].getBounds(),{duration:.6});e.onclick=f;e.onkeydown=k=>{if(k.key==='Enter')f()}});
+
+ document.getElementById('cands').innerHTML=['a','b','c'].map(g=>`<div class="grp" style="color:${COL[g]}">${GRP[g]}</div>`+
+  D.cand.filter(c=>c.g===g).map(c=>`<div class="c"><button class="dot" style="background:${COL[g]}" data-no="${c.no}" aria-label="ดูจุด ${c.no}">${c.no}</button>
+   <div class="t" data-no="${c.no}">${esc(c.n)}<small>${esc(c.note)}</small></div>
+   <select id="st${c.no}" data-no="${c.no}" aria-label="สถานะจุด ${c.no}">${ST.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div>`).join('')).join('');
+ document.querySelectorAll('.dot,.t').forEach(e=>e.onclick=()=>{go(+e.dataset.no);if(innerWidth<860)document.getElementById('mapwrap').scrollIntoView({behavior:'smooth'})});
+ document.querySelectorAll('#cands select').forEach(e=>{e.value=saved[e.dataset.no]||'';e.className=e.value;
+  e.onchange=()=>{saved[e.dataset.no]=e.value;e.className=e.value;save()}});
+
+ const tog=(id,layer)=>{const b=document.getElementById(id);b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);on?layer.addTo(map):map.removeLayer(layer)}};
+ tog('tGrid',grid);tog('tPts',pts);document.getElementById('tFit').onclick=fit;
+ document.getElementById('foot').textContent+=` · อัปเดต ${D.updated}`;
+}).catch(()=>{const l=document.getElementById('load');if(l)l.textContent='โหลดข้อมูลไม่สำเร็จ ลองรีเฟรช'});
+
+if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
